@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <!-- Métadonnées essentielles pour l'encodage et l'affichage réactif -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Éditeur HTML — TP Seconde</title>
+
+  <!-- Chargement de Tailwind CSS via CDN avec support du mode 'class' (sombre/clair) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Police Inter et JetBrains Mono de Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Styles CodeMirror 5 via CDN pour la coloration syntaxique HTML, CSS et JS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/eclipse.min.css" />
+
+  <!-- Configuration Tailwind personnalisée -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Styles complémentaires légers pour le damier de transparence et CodeMirror */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .code-textarea {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      tab-size: 2;
+      line-height: 1.6;
+    }
+
+    /* Ajustement fluide de CodeMirror pour remplir le panneau éditeur */
+    .CodeMirror {
+      height: 100% !important;
+      flex: 1 1 auto;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important;
+      font-size: 13px;
+      line-height: 1.6;
+      padding: 6px 0;
+    }
+
+    .CodeMirror-scroll {
+      min-height: 220px;
+    }
+
+    /* Section CSS dédiée sous l'éditeur HTML : hauteur compacte et lisible pour les 2nde */
+    #cssEditorSurface .CodeMirror {
+      min-height: 165px;
+      max-height: 240px;
+    }
+
+    #cssEditorSurface .CodeMirror-scroll {
+      min-height: 165px;
+      max-height: 240px;
+    }
+
+    /* Motif subtil de grille pour la zone d'aperçu responsive (Jour / Nuit) */
+    .preview-canvas-bg {
+      background-color: #f1f5f9;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    html.dark .preview-canvas-bg {
+      background-color: #0b1120;
+      background-image: radial-gradient(#1e293b 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    /* Animation douce pour la notification de statut */
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .toast-enter {
+      animation: fadeSlideIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- En-tête principal épuré et moderne -->
+  <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 transition-colors duration-200">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Identité de l'application -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Icône code SVG -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-semibold text-slate-900 dark:text-white tracking-tight truncate">
+              Éditeur HTML
+            </h1>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-brand-50 dark:bg-brand-950/80 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
+              TP Seconde
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+            Éditeur HTML &amp; CSS en direct — TP découverte pour la classe de Seconde
+          </p>
+        </div>
+      </div>
+
+      <!-- Actions rapides, interrupteur Nuit/Jour et lien portfolio -->
+      <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+        <!-- Bouton / interrupteur Mode Nuit / Mode Jour -->
+        <button
+          id="themeToggleBtn"
+          type="button"
+          role="switch"
+          aria-checked="true"
+          aria-label="Basculer entre le Mode Nuit et le Mode Jour"
+          title="Basculer entre le Mode Nuit et le Mode Jour"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+        >
+          <!-- Icône Lune (affichée en mode nuit) -->
+          <svg id="moonIcon" class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+          <!-- Icône Soleil (affichée en mode jour) -->
+          <svg id="sunIcon" class="hidden w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <span id="themeToggleLabel">Mode Nuit</span>
+        </button>
+
+        <!-- Bouton Rafraîchir pour mettre à jour l'aperçu manuellement -->
+        <button
+          id="refreshBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white shadow-2xs transition cursor-pointer"
+          title="Rafraîchir l'aperçu en direct"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Rafraîchir</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Barre de notification / message utilisateur (remplace alert/confirm) -->
+  <div id="statusBanner" class="hidden max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-3">
+    <div id="statusBannerInner" class="toast-enter flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="statusIcon" class="shrink-0"></span>
+        <span id="statusText" class="truncate"></span>
+      </div>
+      <button id="closeBannerBtn" type="button" aria-label="Fermer le message" class="text-current opacity-70 hover:opacity-100 p-1 rounded-md cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Conteneur principal : Éditeur à gauche, Aperçu à droite sur desktop -->
+  <main id="workspaceGrid" class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+
+    <!-- PANNEAU GAUCHE : ÉDITEUR & IMPORTATION -->
+    <section
+      id="editorPanel"
+      aria-label="Éditeur de code HTML et CSS"
+      class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col min-h-[540px] lg:min-h-[calc(100vh-145px)] overflow-hidden relative transition-colors duration-200"
+    >
+      <!-- Barre d'outils de l'éditeur -->
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+          <h2 id="editorHeading" class="text-sm font-semibold text-slate-800 dark:text-slate-100">Code HTML &amp; CSS</h2>
+
+          <!-- Sélecteur rapide de mode/langage : HTML + CSS ou CSS seul -->
+          <div class="inline-flex rounded-lg bg-slate-200/80 dark:bg-slate-800 p-0.5 border border-slate-300/70 dark:border-slate-700" role="group" aria-label="Mode d'affichage des sections">
+            <button
+              id="modeHtmlBtn"
+              type="button"
+              data-lang-mode="html"
+              class="lang-mode-btn px-2.5 py-1 rounded-md text-xs font-medium bg-brand-600 text-white shadow-2xs transition cursor-pointer"
+              title="Afficher HTML et la section CSS (comme dans le cours 2nde SNT)"
+            >
+              HTML + CSS
+            </button>
+            <button
+              id="modeCssBtn"
+              type="button"
+              data-lang-mode="css"
+              class="lang-mode-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+              title="Focaliser sur la section CSS seule"
+            >
+              CSS seul
+            </button>
+          </div>
+
+          <span id="activeFileName" class="text-xs font-mono text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-md truncate max-w-[160px] sm:max-w-[200px]">
+            exemple.html
+          </span>
+        </div>
+
+        <!-- Boutons d'action de l'éditeur -->
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <!-- Bouton Importer un fichier HTML ou CSS -->
+          <label
+            for="fileInput"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-400 cursor-pointer transition"
+          >
+            <svg class="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Importer un fichier</span>
+          </label>
+          <input id="fileInput" type="file" accept=".html,.htm,.txt,.css" class="hidden" />
+
+          <!-- Bouton Exemple -->
+          <button
+            id="sampleBtn"
+            type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+          >
+            <span>Exemple</span>
+          </button>
+
+          <!-- Bouton Copier le code -->
+          <button
+            id="copyBtn"
+            type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span>Copier le code</span>
+          </button>
+
+          <!-- Bouton Télécharger (.html ou .css) -->
+          <button
+            id="downloadBtn"
+            type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span id="downloadBtnLabel">Télécharger (.html)</span>
+          </button>
+
+          <!-- Bouton Effacer -->
+          <button
+            id="clearBtn"
+            type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span>Effacer</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Zone d'édition : Section HTML en haut + Section CSS dédiée en bas -->
+      <div id="editorSurface" class="relative flex-1 flex flex-col min-h-0 divide-y divide-slate-200 dark:divide-slate-800">
+        <!-- Sous-section 1 : Structure & contenu HTML -->
+        <div id="htmlSection" class="flex-1 flex flex-col min-h-[210px]">
+          <div class="px-4 py-1.5 bg-slate-50/90 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-slate-700 dark:text-slate-200">1. HTML (Structure &amp; contenu)</span>
+            <span class="text-[11px] font-mono text-slate-400 dark:text-slate-500">&lt;h1&gt;, &lt;p&gt;, &lt;ul&gt;, &lt;a&gt;, &lt;img&gt;</span>
+          </div>
+          <textarea
+            id="htmlEditor"
+            spellcheck="false"
+            aria-label="Éditeur de code HTML"
+            placeholder="Saisissez ou collez votre code HTML ici, ou glissez-déposez un fichier .html / .htm / .txt..."
+            class="code-textarea w-full flex-1 p-3.5 text-xs sm:text-sm text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 resize-none focus:outline-none"
+          ></textarea>
+        </div>
+
+        <!-- Sous-section 2 : Section CSS dédiée (couleurs et mise en forme) -->
+        <div id="cssSection" class="flex flex-col bg-slate-50/40 dark:bg-slate-950/30">
+          <div class="px-4 py-2 bg-amber-50/80 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              <span class="font-semibold text-slate-800 dark:text-slate-100">2. CSS (Couleurs &amp; style)</span>
+            </div>
+            <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">color, background-color, text-align, font-style</span>
+          </div>
+          <div id="cssEditorSurface" class="relative flex flex-col">
+            <textarea
+              id="cssEditor"
+              spellcheck="false"
+              aria-label="Éditeur de code CSS"
+              placeholder="Écrivez vos règles CSS ici, par exemple : h1 { color: blue; background-color: gold; }"
+              class="code-textarea w-full min-h-[155px] p-3.5 text-xs sm:text-sm text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 resize-none focus:outline-none"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Overlay visuel lors du glisser-déposer (Drag & Drop) -->
+        <div
+          id="dropOverlay"
+          class="hidden absolute inset-0 bg-brand-50/95 dark:bg-slate-900/95 backdrop-blur-[1px] border-2 border-dashed border-brand-500 rounded-b-2xl flex flex-col items-center justify-center p-6 text-center z-20 pointer-events-none"
+        >
+          <div class="w-12 h-12 rounded-2xl bg-brand-100 dark:bg-brand-900/70 text-brand-600 dark:text-brand-300 flex items-center justify-center mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <p class="text-sm font-semibold text-brand-900 dark:text-brand-200">Déposez votre fichier ici pour l'importer</p>
+          <p class="text-xs text-brand-700 dark:text-brand-300 mt-1">Formats acceptés : .html, .htm, .css, .txt</p>
+        </div>
+      </div>
+
+      <!-- Barre d'état inférieure de l'éditeur -->
+      <div class="px-4 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+        <span id="editorHelperText">
+          Modifie les couleurs dans la section <code class="font-mono text-slate-700 dark:text-slate-200">CSS</code> (ex. <code class="font-mono text-slate-700 dark:text-slate-200">color</code>, <code class="font-mono text-slate-700 dark:text-slate-200">background-color</code>) ou glisse un fichier <code class="font-mono text-slate-700 dark:text-slate-200">.html</code> / <code class="font-mono text-slate-700 dark:text-slate-200">.css</code>.
+        </span>
+        <div class="flex items-center gap-3 font-mono shrink-0">
+          <span id="lineCount">0 lignes</span>
+          <span id="charCount">0 car.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANNEAU DROIT : APERÇU EN TEMPS RÉEL SÉCURISÉ -->
+    <section
+      id="previewPanel"
+      aria-label="Aperçu en temps réel"
+      class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col min-h-[480px] lg:min-h-[calc(100vh-145px)] overflow-hidden transition-colors duration-200"
+    >
+      <!-- Barre d'outils de l'aperçu -->
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-brand-500 shrink-0"></span>
+          <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Aperçu en direct</h2>
+        </div>
+
+        <!-- Plein écran -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button
+            id="fullscreenBtn"
+            type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+            title="Basculer l'aperçu en plein écran"
+          >
+            <svg id="expandIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+            </svg>
+            <span id="fullscreenLabel">Plein écran</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Zone d'affichage de l'iframe -->
+      <div id="previewStage" class="preview-canvas-bg flex-1 p-3 sm:p-4 flex items-stretch justify-center overflow-auto transition-all duration-200">
+        <div id="iframeWrapper" class="w-full h-full bg-white rounded-xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden transition-all duration-200">
+          <!-- Sandbox sécurisée : autorise scripts, modales et formulaires sans accès parent -->
+          <iframe
+            id="previewFrame"
+            title="Aperçu du code HTML"
+            sandbox="allow-scripts allow-modals allow-forms"
+            class="w-full h-full min-h-[420px] border-0 bg-white block"
+          ></iframe>
+        </div>
+      </div>
+
+      <!-- Barre d'information sur la sandbox -->
+      <div class="px-4 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex items-center justify-between text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+        <span>Rendu isolé (<code class="font-mono text-slate-700 dark:text-slate-200">sandbox="allow-scripts allow-modals allow-forms"</code>)</span>
+        <span id="lastUpdateLabel" class="font-mono text-slate-400 dark:text-slate-500">Prêt</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Pied de page discret -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-3 px-4 sm:px-6 text-xs text-slate-500 dark:text-slate-400 transition-colors duration-200">
+    <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>Créé par Tantely Rahobisoa - IFS Singapore</span>
+    </div>
+  </footer>
+
+  <!-- Scripts CodeMirror 5 via CDN (XML, CSS, JavaScript, HTMLMixed + addons) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+
+  <!-- Logique applicative complète en JavaScript pur -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. EXEMPLES HTML ET CSS PAR DÉFAUT (COURS 2NDE SNT - LE WEB)
+      // =========================================================================
+      const SAMPLE_HTML = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>SNT - Ma première page HTML</title>
+</head>
+<body>
+  <h1>SNT - Le Web</h1>
+  <h2>Balises de mise en forme du texte</h2>
+
+  <p><strong>strong : texte important en gras</strong></p>
+  <p><b>b : texte en gras</b></p>
+  <p><u>u : texte souligné</u></p>
+  <p><i>i : texte en italique</i></p>
+
+  <h2>Liste à puces</h2>
+  <ul>
+    <li>Un titre avec h1 et h2</li>
+    <li>Un lien vers l'IFS</li>
+    <li>Une image avec img</li>
+  </ul>
+
+  <p>
+    Lien vers le site de l'IFS :
+    <a href="https://www.ifs.edu.sg/" target="_blank" rel="noopener noreferrer">IFS Singapour</a>
+  </p>
+
+  <img src="https://www.ifs.edu.sg/wp-content/uploads/2024/11/aefe-primary-logo.png" alt="Logo AEFE IFS Singapore" />
+</body>
+</html>`;
+
+      const SAMPLE_CSS = `/* Cours 2nde SNT - 4.4 Le changement de style & Exercices 3-5 */
+h1 {
+  color: blue;
+  background-color: #dbeafe;
+  text-align: center;
+}
+
+h2 {
+  color: green;
+  font-style: italic;
+}
+
+p {
+  color: #1e293b;
+}
+
+strong {
+  background-color: gold;
+}`;
+
+      const CSS_ONLY_SCAFFOLD_HTML = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Aperçu CSS seul</title>
+</head>
+<body>
+  <h1>SNT - Le Web</h1>
+  <h2>Titre secondaire (h2)</h2>
+  <p>Un paragraphe avec du <strong>texte important</strong> et de l'<em>italique</em>.</p>
+  <ul>
+    <li>Première puce</li>
+    <li>Deuxième puce</li>
+  </ul>
+  <p><a href="https://www.ifs.edu.sg/" target="_blank" rel="noopener noreferrer">Site de l'IFS</a></p>
+</body>
+</html>`;
+
+      // =========================================================================
+      // 2. RÉFÉRENCES DOM ET ÉTAT DE L'APPLICATION
+      // =========================================================================
+      const STORAGE_THEME_KEY = 'live_html_viewer_theme_v1';
+
+      const dom = {
+        htmlElement: document.documentElement,
+        editorTextarea: document.getElementById('htmlEditor'),
+        cssTextarea: document.getElementById('cssEditor'),
+        htmlSection: document.getElementById('htmlSection'),
+        cssSection: document.getElementById('cssSection'),
+        editorSurface: document.getElementById('editorSurface'),
+        editorPanel: document.getElementById('editorPanel'),
+        previewPanel: document.getElementById('previewPanel'),
+        workspaceGrid: document.getElementById('workspaceGrid'),
+        previewFrame: document.getElementById('previewFrame'),
+        iframeWrapper: document.getElementById('iframeWrapper'),
+        viewportBadge: document.getElementById('viewportBadge'),
+        viewportButtons: Array.from(document.querySelectorAll('.viewport-btn')),
+        fileInput: document.getElementById('fileInput'),
+        dropOverlay: document.getElementById('dropOverlay'),
+        activeFileName: document.getElementById('activeFileName'),
+        editorHeading: document.getElementById('editorHeading'),
+        editorHelperText: document.getElementById('editorHelperText'),
+        modeHtmlBtn: document.getElementById('modeHtmlBtn'),
+        modeCssBtn: document.getElementById('modeCssBtn'),
+        downloadBtnLabel: document.getElementById('downloadBtnLabel'),
+        lineCount: document.getElementById('lineCount'),
+        charCount: document.getElementById('charCount'),
+        lastUpdateLabel: document.getElementById('lastUpdateLabel'),
+        refreshBtn: document.getElementById('refreshBtn'),
+        sampleBtn: document.getElementById('sampleBtn'),
+        copyBtn: document.getElementById('copyBtn'),
+        downloadBtn: document.getElementById('downloadBtn'),
+        clearBtn: document.getElementById('clearBtn'),
+        fullscreenBtn: document.getElementById('fullscreenBtn'),
+        fullscreenLabel: document.getElementById('fullscreenLabel'),
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+        themeToggleLabel: document.getElementById('themeToggleLabel'),
+        moonIcon: document.getElementById('moonIcon'),
+        sunIcon: document.getElementById('sunIcon'),
+        statusBanner: document.getElementById('statusBanner'),
+        statusBannerInner: document.getElementById('statusBannerInner'),
+        statusIcon: document.getElementById('statusIcon'),
+        statusText: document.getElementById('statusText'),
+        closeBannerBtn: document.getElementById('closeBannerBtn')
+      };
+
+      const state = {
+        bannerTimer: null,
+        dragCounter: 0,
+        isPreviewFullscreen: false,
+        currentFileName: 'exemple.html',
+        langMode: 'html', // 'html' (HTML + CSS) | 'css' (CSS seul focalisé)
+        isDarkMode: true, // Mode Nuit par défaut
+        cmInstance: null,
+        cssCmInstance: null,
+        useCodeMirror: false
+      };
+
+      const ALLOWED_EXTENSIONS = ['.html', '.htm', '.txt', '.css'];
+
+      // =========================================================================
+      // 3. NOTIFICATIONS VISUELLES (BANNIÈRE DE STATUT)
+      // =========================================================================
+      function showStatus(type, message) {
+        if (!dom.statusBanner || !dom.statusBannerInner || !dom.statusText || !dom.statusIcon) {
+          return;
+        }
+
+        if (state.bannerTimer) {
+          clearTimeout(state.bannerTimer);
+          state.bannerTimer = null;
+        }
+
+        dom.statusBannerInner.className = 'toast-enter flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-xs';
+
+        if (type === 'success') {
+          dom.statusBannerInner.classList.add('bg-emerald-50', 'dark:bg-emerald-950/80', 'border-emerald-200', 'dark:border-emerald-800', 'text-emerald-800', 'dark:text-emerald-200');
+          dom.statusIcon.textContent = '✓';
+        } else if (type === 'error') {
+          dom.statusBannerInner.classList.add('bg-rose-50', 'dark:bg-rose-950/80', 'border-rose-200', 'dark:border-rose-800', 'text-rose-800', 'dark:text-rose-200');
+          dom.statusIcon.textContent = '!';
+        } else {
+          dom.statusBannerInner.classList.add('bg-sky-50', 'dark:bg-sky-950/80', 'border-sky-200', 'dark:border-sky-800', 'text-sky-800', 'dark:text-sky-200');
+          dom.statusIcon.textContent = 'i';
+        }
+
+        dom.statusText.textContent = message;
+        dom.statusBanner.classList.remove('hidden');
+
+        state.bannerTimer = setTimeout(() => {
+          hideStatus();
+        }, 4000);
+      }
+
+      function hideStatus() {
+        if (dom.statusBanner) {
+          dom.statusBanner.classList.add('hidden');
+        }
+        if (state.bannerTimer) {
+          clearTimeout(state.bannerTimer);
+          state.bannerTimer = null;
+        }
+      }
+
+      // =========================================================================
+      // 4. GESTION DU THÈME NUIT / JOUR
+      // =========================================================================
+      function loadSavedThemePreference() {
+        try {
+          const saved = localStorage.getItem(STORAGE_THEME_KEY);
+          if (saved === 'light') {
+            return false;
+          }
+          if (saved === 'dark') {
+            return true;
+          }
+        } catch (err) {
+          console.warn('Lecture du thème impossible :', err);
+        }
+        return true;
+      }
+
+      function applyTheme(dark, persist) {
+        state.isDarkMode = Boolean(dark);
+        dom.htmlElement.classList.toggle('dark', state.isDarkMode);
+
+        if (dom.themeToggleBtn) {
+          dom.themeToggleBtn.setAttribute('aria-checked', String(state.isDarkMode));
+        }
+        if (dom.themeToggleLabel) {
+          dom.themeToggleLabel.textContent = state.isDarkMode ? 'Mode Nuit' : 'Mode Jour';
+        }
+        if (dom.moonIcon && dom.sunIcon) {
+          dom.moonIcon.classList.toggle('hidden', !state.isDarkMode);
+          dom.sunIcon.classList.toggle('hidden', state.isDarkMode);
+        }
+
+        const cmTheme = state.isDarkMode ? 'dracula' : 'eclipse';
+        if (state.useCodeMirror) {
+          if (state.cmInstance) {
+            state.cmInstance.setOption('theme', cmTheme);
+          }
+          if (state.cssCmInstance) {
+            state.cssCmInstance.setOption('theme', cmTheme);
+          }
+        }
+
+        if (persist) {
+          try {
+            localStorage.setItem(STORAGE_THEME_KEY, state.isDarkMode ? 'dark' : 'light');
+          } catch (err) {
+            console.warn('Sauvegarde du thème impossible :', err);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 5. ÉDITEURS CODEMIRROR (AVEC REPLI TEXTAREA)
+      // =========================================================================
+      function initCodeMirror() {
+        if (typeof window.CodeMirror === 'undefined') {
+          state.useCodeMirror = false;
+          return;
+        }
+
+        try {
+          const cmTheme = state.isDarkMode ? 'dracula' : 'eclipse';
+
+          state.cmInstance = window.CodeMirror.fromTextArea(dom.editorTextarea, {
+            mode: 'htmlmixed',
+            theme: cmTheme,
+            lineNumbers: true,
+            lineWrapping: true,
+            styleActiveLine: true,
+            matchBrackets: true,
+            tabSize: 2,
+            indentUnit: 2
+          });
+
+          state.cssCmInstance = window.CodeMirror.fromTextArea(dom.cssTextarea, {
+            mode: 'css',
+            theme: cmTheme,
+            lineNumbers: true,
+            lineWrapping: true,
+            styleActiveLine: true,
+            matchBrackets: true,
+            tabSize: 2,
+            indentUnit: 2
+          });
+
+          state.cmInstance.on('change', () => {
+            updateEditorStats();
+          });
+
+          state.cssCmInstance.on('change', () => {
+            updateEditorStats();
+          });
+
+          state.useCodeMirror = true;
+        } catch (err) {
+          console.error('Initialisation CodeMirror échouée, repli sur textarea :', err);
+          state.useCodeMirror = false;
+        }
+      }
+
+      function getEditorValue() {
+        if (state.useCodeMirror && state.cmInstance) {
+          return state.cmInstance.getValue();
+        }
+        return dom.editorTextarea ? dom.editorTextarea.value : '';
+      }
+
+      function setEditorValue(val) {
+        const nextVal = val == null ? '' : String(val);
+        if (state.useCodeMirror && state.cmInstance) {
+          state.cmInstance.setValue(nextVal);
+        }
+        if (dom.editorTextarea) {
+          dom.editorTextarea.value = nextVal;
+        }
+      }
+
+      function getCssValue() {
+        if (state.useCodeMirror && state.cssCmInstance) {
+          return state.cssCmInstance.getValue();
+        }
+        return dom.cssTextarea ? dom.cssTextarea.value : '';
+      }
+
+      function setCssValue(val) {
+        const nextVal = val == null ? '' : String(val);
+        if (state.useCodeMirror && state.cssCmInstance) {
+          state.cssCmInstance.setValue(nextVal);
+        }
+        if (dom.cssTextarea) {
+          dom.cssTextarea.value = nextVal;
+        }
+      }
+
+      function focusEditor() {
+        if (state.langMode === 'css') {
+          if (state.useCodeMirror && state.cssCmInstance) {
+            state.cssCmInstance.focus();
+          } else if (dom.cssTextarea) {
+            dom.cssTextarea.focus();
+          }
+          return;
+        }
+        if (state.useCodeMirror && state.cmInstance) {
+          state.cmInstance.focus();
+        } else if (dom.editorTextarea) {
+          dom.editorTextarea.focus();
+        }
+      }
+
+      // =========================================================================
+      // 6. MODE HTML + CSS / CSS SEUL & STATISTIQUES
+      // =========================================================================
+      function setLanguageMode(mode) {
+        state.langMode = mode === 'css' ? 'css' : 'html';
+        const isCssOnly = state.langMode === 'css';
+
+        if (dom.htmlSection) {
+          dom.htmlSection.classList.toggle('hidden', isCssOnly);
+        }
+
+        if (dom.editorHeading) {
+          dom.editorHeading.textContent = isCssOnly ? 'Code CSS seul' : 'Code HTML & CSS';
+        }
+
+        if (dom.downloadBtnLabel) {
+          dom.downloadBtnLabel.textContent = isCssOnly ? 'Télécharger (.css)' : 'Télécharger (.html)';
+        }
+
+        if (dom.modeHtmlBtn && dom.modeCssBtn) {
+          if (isCssOnly) {
+            dom.modeCssBtn.className = 'lang-mode-btn px-2.5 py-1 rounded-md text-xs font-medium bg-brand-600 text-white shadow-2xs transition cursor-pointer';
+            dom.modeHtmlBtn.className = 'lang-mode-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
+          } else {
+            dom.modeHtmlBtn.className = 'lang-mode-btn px-2.5 py-1 rounded-md text-xs font-medium bg-brand-600 text-white shadow-2xs transition cursor-pointer';
+            dom.modeCssBtn.className = 'lang-mode-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
+          }
+        }
+
+        if (state.useCodeMirror) {
+          setTimeout(() => {
+            if (state.cmInstance) state.cmInstance.refresh();
+            if (state.cssCmInstance) state.cssCmInstance.refresh();
+          }, 0);
+        }
+
+        updateEditorStats();
+        renderPreview();
+      }
+
+      function updateEditorStats() {
+        const activeText = state.langMode === 'css'
+          ? getCssValue()
+          : (getEditorValue() + (getCssValue().trim() ? '\n' + getCssValue() : ''));
+
+        const lines = activeText.length === 0 ? 0 : activeText.split('\n').length;
+        const chars = activeText.length;
+
+        if (dom.lineCount) {
+          dom.lineCount.textContent = `${lines} ${lines > 1 ? 'lignes' : 'ligne'}`;
+        }
+        if (dom.charCount) {
+          dom.charCount.textContent = `${chars} car.`;
+        }
+        if (dom.activeFileName) {
+          dom.activeFileName.textContent = state.currentFileName || (state.langMode === 'css' ? 'style.css' : 'exemple.html');
+        }
+      }
+
+      // =========================================================================
+      // 7. IMPORTATION DE FICHIERS ET GLISSER-DÉPOSER
+      // =========================================================================
+      function hasAllowedExtension(filename) {
+        const lower = String(filename || '').toLowerCase();
+        return ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext));
+      }
+
+      function extractStylesFromHtml(htmlString) {
+        const styleRegex = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+        const extractedCss = [];
+        let match;
+        while ((match = styleRegex.exec(htmlString)) !== null) {
+          if (match[1] && match[1].trim()) {
+            extractedCss.push(match[1].trim());
+          }
+        }
+        const cleanedHtml = htmlString.replace(styleRegex, '').trim();
+        return {
+          cleanedHtml,
+          extractedCss: extractedCss.join('\n\n')
+        };
+      }
+
+      function loadFileIntoEditor(file) {
+        if (!file) return;
+
+        if (!hasAllowedExtension(file.name)) {
+          showStatus('error', `Format non pris en charge pour "${file.name}". Utilisez .html, .htm, .css ou .txt.`);
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const content = String(event.target?.result ?? '');
+          const isCssFile = file.name.toLowerCase().endsWith('.css');
+
+          state.currentFileName = file.name;
+
+          if (isCssFile) {
+            setCssValue(content);
+            setLanguageMode('css');
+            showStatus('success', `Fichier CSS "${file.name}" importé.`);
+          } else {
+            const { cleanedHtml, extractedCss } = extractStylesFromHtml(content);
+            setEditorValue(cleanedHtml || content);
+            setCssValue(extractedCss);
+            setLanguageMode('html');
+            showStatus('success', `Fichier "${file.name}" importé.`);
+          }
+
+          updateEditorStats();
+          renderPreview();
+        };
+
+        reader.onerror = () => {
+          showStatus('error', `Impossible de lire le fichier "${file.name}".`);
+        };
+
+        reader.readAsText(file, 'utf-8');
+      }
+
+      function setupDragAndDrop() {
+        const dropTarget = dom.editorPanel;
+        if (!dropTarget) return;
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((eventName) => {
+          dropTarget.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          });
+        });
+
+        dropTarget.addEventListener('dragenter', () => {
+          state.dragCounter += 1;
+          if (dom.dropOverlay) {
+            dom.dropOverlay.classList.remove('hidden');
+          }
+        });
+
+        dropTarget.addEventListener('dragover', (e) => {
+          if (e.dataTransfer) {
+            e.dataTransfer.dropEffect = 'copy';
+          }
+          if (dom.dropOverlay) {
+            dom.dropOverlay.classList.remove('hidden');
+          }
+        });
+
+        dropTarget.addEventListener('dragleave', () => {
+          state.dragCounter = Math.max(0, state.dragCounter - 1);
+          if (state.dragCounter === 0 && dom.dropOverlay) {
+            dom.dropOverlay.classList.add('hidden');
+          }
+        });
+
+        dropTarget.addEventListener('drop', (e) => {
+          state.dragCounter = 0;
+          if (dom.dropOverlay) {
+            dom.dropOverlay.classList.add('hidden');
+          }
+          const files = e.dataTransfer?.files;
+          if (files && files.length > 0) {
+            loadFileIntoEditor(files[0]);
+          }
+        });
+      }
+
+      // =========================================================================
+      // 8. ASSEMBLAGE ET RENDU EN TEMPS RÉEL DANS L'IFRAME SANDBOXÉE
+      // =========================================================================
+      function mergeHtmlAndCss(htmlCode, cssCode) {
+        const cleanCss = String(cssCode || '').trim();
+        const rawHtml = String(htmlCode || '');
+
+        if (!cleanCss) {
+          return rawHtml;
+        }
+
+        const styleTag = `<style>\n${cleanCss}\n</style>`;
+
+        if (/<\/head>/i.test(rawHtml)) {
+          return rawHtml.replace(/<\/head>/i, `${styleTag}\n</head>`);
+        }
+        if (/<body\b[^>]*>/i.test(rawHtml)) {
+          return rawHtml.replace(/(<body\b[^>]*>)/i, `${styleTag}\n$1`);
+        }
+        return `${styleTag}\n${rawHtml}`;
+      }
+
+      function buildPreviewDocument() {
+        const cssCode = getCssValue();
+
+        if (state.langMode === 'css') {
+          return mergeHtmlAndCss(CSS_ONLY_SCAFFOLD_HTML, cssCode);
+        }
+
+        const htmlCode = getEditorValue();
+        return mergeHtmlAndCss(htmlCode, cssCode);
+      }
+
+      function renderPreview() {
+        if (!dom.previewFrame) return;
+
+        const docContent = buildPreviewDocument();
+        const fallbackScript = `<script>
+          window.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('img').forEach(function (img) {
+              img.addEventListener('error', function () {
+                if (!img.dataset.fallbackApplied) {
+                  img.dataset.fallbackApplied = '1';
+                  img.src = 'https://placehold.co/240x80/1e293b/f8fafc?text=IFS+Singapore';
+                }
+              });
+            });
+          });
+        <\/script>`;
+
+        const finalDoc = /<\/body>/i.test(docContent)
+          ? docContent.replace(/<\/body>/i, `${fallbackScript}\n</body>`)
+          : `${docContent}\n${fallbackScript}`;
+
+        dom.previewFrame.srcdoc = finalDoc;
+
+        if (dom.lastUpdateLabel) {
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mm = String(now.getMinutes()).padStart(2, '0');
+          const ss = String(now.getSeconds()).padStart(2, '0');
+          dom.lastUpdateLabel.textContent = `Mis à jour à ${hh}:${mm}:${ss}`;
+        }
+      }
+
+      /**
+       * Rafraîchit manuellement l'aperçu de l'éditeur.
+       */
+      function refreshPreview() {
+        renderPreview();
+        showStatus('info', 'Aperçu rafraîchi.');
+      }
+
+      // =========================================================================
+      // 9. CONTRÔLE PLEIN ÉCRAN DE L'APERÇU
+      // =========================================================================
+
+      /**
+       * Bascule l'aperçu en mode plein écran / mode partagé.
+       */
+      function togglePreviewFullscreen() {
+        state.isPreviewFullscreen = !state.isPreviewFullscreen;
+
+        if (state.isPreviewFullscreen) {
+          dom.editorPanel.classList.add('hidden');
+          dom.workspaceGrid.classList.remove('lg:grid-cols-2');
+          dom.workspaceGrid.classList.add('grid-cols-1');
+          dom.previewPanel.classList.add('lg:col-span-2');
+          dom.fullscreenLabel.textContent = 'Quitter plein écran';
+          showStatus('info', 'Aperçu passé en plein écran.');
+        } else {
+          dom.editorPanel.classList.remove('hidden');
+          dom.workspaceGrid.classList.remove('grid-cols-1');
+          dom.workspaceGrid.classList.add('lg:grid-cols-2');
+          dom.previewPanel.classList.remove('lg:col-span-2');
+          dom.fullscreenLabel.textContent = 'Plein écran';
+          showStatus('info', 'Affichage partagé éditeur + aperçu restauré.');
+        }
+
+        if (state.useCodeMirror && state.cmInstance) {
+          state.cmInstance.refresh();
+        }
+      }
+
+      // =========================================================================
+      // 10. ACTIONS : EXEMPLE, COPIER, TÉLÉCHARGER, EFFACER
+      // =========================================================================
+
+      function loadSample() {
+        if (state.langMode === 'css') {
+          setCssValue(SAMPLE_CSS);
+          state.currentFileName = 'style.css';
+          updateEditorStats();
+          renderPreview();
+          showStatus('info', 'Exemple CSS du cours chargé.');
+        } else {
+          setEditorValue(SAMPLE_HTML);
+          setCssValue(SAMPLE_CSS);
+          state.currentFileName = 'exemple.html';
+          updateEditorStats();
+          renderPreview();
+          showStatus('info', 'Exemple HTML et section CSS du cours chargés.');
+        }
+      }
+
+      /**
+       * Construit le texte à copier ou exporter selon le mode actif.
+       * En mode HTML + CSS, intègre proprement la section CSS dans une balise <style> si non vide.
+       */
+      function getExportableCode() {
+        const cssCode = getCssValue().trim();
+        if (state.langMode === 'css') {
+          return getCssValue();
+        }
+        const htmlCode = getEditorValue();
+        if (!cssCode) {
+          return htmlCode;
+        }
+        return mergeHtmlAndCss(htmlCode, getCssValue());
+      }
+
+      function copyCode() {
+        const text = getExportableCode();
+        if (!text) {
+          showStatus('error', 'Rien à copier : l’éditeur est vide.');
+          return;
+        }
+
+        try {
+          const helper = document.createElement('textarea');
+          helper.value = text;
+          helper.setAttribute('readonly', '');
+          helper.style.position = 'fixed';
+          helper.style.left = '-9999px';
+          document.body.appendChild(helper);
+          helper.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(helper);
+
+          if (ok) {
+            showStatus('success', 'Code copié dans le presse-papiers.');
+          } else {
+            showStatus('error', 'La copie automatique a été bloquée par le navigateur.');
+          }
+        } catch (err) {
+          console.error('Erreur lors de la copie :', err);
+          showStatus('error', 'Impossible de copier le code.');
+        }
+      }
+
+      function downloadCode() {
+        const text = getExportableCode();
+        if (!text) {
+          showStatus('error', 'Impossible de télécharger un fichier vide.');
+          return;
+        }
+
+        try {
+          const isCssMode = state.langMode === 'css';
+          const mimeType = isCssMode ? 'text/css;charset=utf-8' : 'text/html;charset=utf-8';
+          const blob = new Blob([text], { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+
+          let filename = state.currentFileName || (isCssMode ? 'style.css' : 'page.html');
+          if (isCssMode) {
+            if (!filename.toLowerCase().endsWith('.css')) {
+              filename = filename.replace(/\.[^/.]+$/, '') + '.css';
+            }
+          } else {
+            if (!filename.toLowerCase().endsWith('.html') && !filename.toLowerCase().endsWith('.htm')) {
+              filename = filename.replace(/\.[^/.]+$/, '') + '.html';
+            }
+          }
+
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showStatus('success', `Fichier "${filename}" téléchargé.`);
+        } catch (err) {
+          console.error('Erreur lors du téléchargement :', err);
+          showStatus('error', 'Erreur lors de la génération du fichier.');
+        }
+      }
+
+      function clearEditor() {
+        if (state.langMode === 'css') {
+          setCssValue('');
+          state.currentFileName = 'nouveau.css';
+        } else {
+          setEditorValue('');
+          setCssValue('');
+          state.currentFileName = 'nouveau.html';
+        }
+        updateEditorStats();
+        renderPreview();
+        focusEditor();
+        showStatus('info', 'Éditeur effacé.');
+      }
+
+      // =========================================================================
+      // 11. INITIALISATION ET ÉCOUTEURS D'ÉVÉNEMENTS
+      // =========================================================================
+
+      function initEventListeners() {
+        // Bouton Mode Nuit / Mode Jour
+        dom.themeToggleBtn.addEventListener('click', () => {
+          applyTheme(!state.isDarkMode, true);
+        });
+
+        // Sélecteur de mode HTML + CSS / CSS seul
+        dom.modeHtmlBtn.addEventListener('click', () => {
+          if (state.langMode !== 'html') {
+            setLanguageMode('html');
+            showStatus('info', 'Sections HTML et CSS affichées.');
+          }
+        });
+
+        dom.modeCssBtn.addEventListener('click', () => {
+          if (state.langMode !== 'css') {
+            setLanguageMode('css');
+            showStatus('info', 'Mode CSS seul activé.');
+          }
+        });
+
+        // Saisie sur les textarea natifs (si CodeMirror non actif)
+        dom.editorTextarea.addEventListener('input', updateEditorStats);
+        dom.cssTextarea.addEventListener('input', updateEditorStats);
+
+        // Touche Tab insère 2 espaces dans les textarea natifs
+        [dom.editorTextarea, dom.cssTextarea].forEach((ta) => {
+          ta.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+              e.preventDefault();
+              const start = ta.selectionStart;
+              const end = ta.selectionEnd;
+              const value = ta.value;
+              ta.value = value.substring(0, start) + '  ' + value.substring(end);
+              ta.selectionStart = ta.selectionEnd = start + 2;
+              updateEditorStats();
+            }
+          });
+        });
+
+        // Bouton Rafraîchir manuel
+        dom.refreshBtn.addEventListener('click', refreshPreview);
+
+        // Importation via sélecteur de fichier
+        dom.fileInput.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            loadFileIntoEditor(file);
+          }
+          e.target.value = '';
+        });
+
+        // Boutons d'action de l'éditeur
+        dom.sampleBtn.addEventListener('click', loadSample);
+        dom.copyBtn.addEventListener('click', copyCode);
+        dom.downloadBtn.addEventListener('click', downloadCode);
+        dom.clearBtn.addEventListener('click', clearEditor);
+
+        // Bouton plein écran de l'aperçu
+        dom.fullscreenBtn.addEventListener('click', togglePreviewFullscreen);
+
+        // Fermeture de la bannière de notification
+        dom.closeBannerBtn.addEventListener('click', hideStatus);
+
+        // Glisser-déposer de fichiers
+        setupDragAndDrop();
+      }
+
+      // Démarrage de l'application
+      const initialDark = loadSavedThemePreference();
+      applyTheme(initialDark, false);
+      initCodeMirror();
+      initEventListeners();
+      setEditorValue(SAMPLE_HTML);
+      setCssValue(SAMPLE_CSS);
+      updateEditorStats();
+      renderPreview();
+    })();
+  </script>
+</body>
+</html>
